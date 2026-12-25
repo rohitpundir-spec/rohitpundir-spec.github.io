@@ -1,0 +1,42 @@
+/* Gold on charcoal, retaining the original light theme. */
+#Home {
+  position:relative;
+  background-image: radial-gradient(ellipse 48% 74% at 82% 48%,var(--glow),transparent),
+    linear-gradient(90deg,transparent 49%,var(--line) 50%,transparent 51%);
+  background-size:100% 100%, 84px 100%;
+}
+#Home .intro { z-index:1 }
+#Home a[href="#Arcade"],.duo b {color:var(--accent)}
+#Home a[href="#Arcade"] {border-color:var(--accent)}
+#Arcade .duo a {display:flex;flex-direction:column}
+#Arcade .duo a>div {display:flex;flex:1;flex-direction:column}
+#Arcade .duo b {margin-top:auto}
+#Arcade .duo :is(img,svg) {transform-origin:center}
+@media (prefers-reduced-motion:no-preference) {
+  html:has(a[href^="#"]:focus) {scroll-behavior:smooth}
+  body,header,.card,.project {transition:background-color .35s,color .35s,border-color .3s,transform .3s,box-shadow .3s}
+  #Home canvas {animation:signal 9s ease-in-out infinite alternate}
+  #Home .intro > * {animation:arrive .65s cubic-bezier(.2,.8,.3,1) backwards}
+  #Home .intro h1 {animation-delay:.07s}
+  #Home .roles {animation-delay:.14s}
+  #Home .intro p {animation-delay:.21s}
+  #Home .intro > :last-child {animation-delay:.28s}
+  .primary {position:relative;overflow:hidden}
+  .primary::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 32%,#fff7,transparent 68%);transform:translateX(-110%);transition:transform .65s}
+  .primary:is(:hover,:focus-visible)::after {transform:translateX(110%)}
+  #Arcade .duo :is(img,svg),.duo b {transition:transform .45s ease}
+  .duo a:is(:hover,:focus-visible) b {transform:translateX(6px)}
+  #Arcade .duo a:is(:hover,:focus-visible) :is(img,svg) {transform:scale(1.04)}
+  @supports (animation-timeline:view()) {
+    main section:not(#Home) h2,.project,.duo a,.card {
+      animation:arrive linear backwards;
+      animation-timeline:view();
+      animation-range:entry 0% entry 24%;
+    }
+  }
+}
+@keyframes signal {
+  from {transform:translate3d(-1%,1%,0);filter:brightness(.93)}
+  to {transform:translate3d(1%,-1%,0) scale(1.045);filter:brightness(1.2)}
+}
+@keyframes arrive {from{opacity:.15;transform:translateY(18px)} to{opacity:1;transform:none}}
