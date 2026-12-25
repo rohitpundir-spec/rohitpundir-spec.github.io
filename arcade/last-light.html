@@ -130,7 +130,7 @@
     const brute=Math.random()<Math.min(.12+wave*.018,.34); enemies.push({x,y,r:brute?18:12,hp:brute?3:1,speed:(brute?43:62)+Math.min(wave*2,28),brute});
   }
   function burst(x,y,color,n=7){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(35,150);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.18,.45),max:.45,color,r:rand(2,4)})}}
-  function shoot(){ if(player.cool>0)return; player.cool=.19; const a=player.angle; bullets.push({x:player.x+Math.cos(a)*19,y:player.y+Math.sin(a)*19,vx:Math.cos(a)*510,vy:Math.sin(a)*510,life:.75}); sound(520,.045,'square',.018); }
+  function shoot(){ if(player.cool>0)return; player.cool=.19; const a=player.angle; bullets.push({x:player.x+Math.cos(a)*19,y:player.y+Math.sin(a)*19,vx:Math.cos(a)*510,vy:Math.sin(a)*510}); sound(520,.045,'square',.018); }
   function loop(now){ if(state!=='playing') return; const dt=Math.min((now-last)/1000,.033); last=now; elapsed+=dt; wave=1+Math.floor(elapsed/18); update(dt); draw(); requestAnimationFrame(loop); }
   function update(dt){
     let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+touchAxis.x, dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+touchAxis.y; const m=Math.hypot(dx,dy)||1;
@@ -138,11 +138,11 @@
     if(touchFiring&&enemies.length){let target=enemies[0],best=dist2(target,player);for(const e of enemies){const d=dist2(e,player);if(d<best){target=e;best=d}}player.angle=Math.atan2(target.y-player.y,target.x-player.x)}else player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x); player.cool=Math.max(0,player.cool-dt); player.invuln=Math.max(0,player.invuln-dt);
     if(firing||keys.has(' '))shoot();
     spawnClock-=dt; if(spawnClock<=0){spawnEnemy(); spawnClock=Math.max(.55,1.65-wave*.07)*rand(.85,1.2)}
-    for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}
-    bullets=bullets.filter(b=>b.life>0&&b.x>-10&&b.x<W+10&&b.y>-10&&b.y<H+10);
+    for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt}
+    bullets=bullets.filter(b=>!b.hit&&b.x>-10&&b.x<W+10&&b.y>-10&&b.y<H+10);
     for(const e of enemies){const a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt;
       if(dist2(e,player)<(e.r+player.r)**2&&player.invuln<=0){player.hp-=e.brute?18:12;player.invuln=.48;burst(player.x,player.y,'#ff6d5f',8);sound(105,.12,'sawtooth',.045);if(player.hp<=0){updateHud();gameOver();return}}
-      for(const b of bullets){if(b.life>0&&dist2(e,b)<(e.r+4)**2){b.life=0;e.hp--;burst(b.x,b.y,'#d8ff68',3);if(e.hp<=0){e.dead=true;score+=e.brute?30:10;burst(e.x,e.y,e.brute?'#ffad5e':'#e9755f',e.brute?12:7);sound(e.brute?190:250,.08,'triangle',.025)}}}
+      for(const b of bullets){if(!b.hit&&dist2(e,b)<(e.r+4)**2){b.hit=true;e.hp--;burst(b.x,b.y,'#d8ff68',3);if(e.hp<=0){e.dead=true;score+=e.brute?30:10;burst(e.x,e.y,e.brute?'#ffad5e':'#e9755f',e.brute?12:7);sound(e.brute?190:250,.08,'triangle',.025)}}}
     }
     enemies=enemies.filter(e=>!e.dead); for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt} particles=particles.filter(p=>p.life>0); updateHud();
   }

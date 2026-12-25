@@ -40,3 +40,24 @@
   to {transform:translate3d(1%,-1%,0) scale(1.045);filter:brightness(1.2)}
 }
 @keyframes arrive {from{opacity:.15;transform:translateY(18px)} to{opacity:1;transform:none}}
+
+/* Highlight the active specialty or job without shifting the timeline. */
+#About aside > div, #Experience .timeline article {position:relative;isolation:isolate}
+#About aside > div::after, #Experience .timeline article::after {
+  content:"";position:absolute;inset:-8px -10px;pointer-events:none;z-index:-1;
+  background:linear-gradient(105deg,var(--glow),transparent);
+  border-radius:12px;opacity:0;transform:scaleX(.84);transform-origin:left;
+}
+:is(#About aside > div,#Experience .timeline article):is(:hover,:active,:focus-within)::after {opacity:1;transform:scaleX(1)}
+:is(#About aside > div,#Experience .timeline article):is(:hover,:active,:focus-within) h3 {color:var(--accent)}
+#About aside > div:is(:hover,:active) i {background:var(--accent);color:var(--bg);box-shadow:0 0 20px var(--glow)}
+#Experience .timeline article:is(:hover,:active)::before {box-shadow:0 0 0 6px var(--glow),0 0 15px var(--accent)}
+@media (prefers-reduced-motion:no-preference) {
+  :is(#About aside > div,#Experience .timeline article)::after {transition:opacity .3s,transform .4s}
+  #About aside i,#Experience .timeline article::before,:is(#About aside,#Experience .timeline) h3 {transition:transform .32s ease,color .25s,box-shadow .32s,background-color .25s}
+  #About aside > div:is(:hover,:active) i {transform:rotate(-8deg) scale(1.09)}
+  #Experience .timeline article:is(:hover,:active)::before {transform:scale(1.35)}
+  :is(#About aside > div,#Experience .timeline article):is(:hover,:active) h3 {transform:translateX(4px)}
+  :is(#About,#Experience) h2 span {display:inline-block;transition:transform .4s}
+  :is(#About,#Experience) h2:is(:hover,:active) span {transform:translateY(-.18em) scale(1.4)}
+}
