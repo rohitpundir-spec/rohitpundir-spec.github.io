@@ -65,3 +65,34 @@
 #Arcade .duo img{display:block;width:100%;height:auto;aspect-ratio:420/170;object-fit:cover}
 #Arcade .duo {grid-template-columns:repeat(2,minmax(0,1fr))}
 @media(max-width:740px){#Arcade .duo{grid-template-columns:1fr}}
+
+#Home .hero::after{
+ content:""; position:absolute; pointer-events:none;
+ width:43%; height:83%; right:1%; bottom:5%;
+ background:var(--portrait) center / contain no-repeat;
+ filter:saturate(.57) sepia(.16) drop-shadow(0 8px 22px #12090088);
+ mask-image:linear-gradient(black 58%,transparent 96%);
+}
+@media(min-width:761px) and (max-width:1100px){
+ #Home .intro{max-width:60%}
+ #Home .hero::after{right:-4%;width:44%;height:65%;bottom:17%}
+}
+@media(max-width:760px){
+ #Home .hero{padding-bottom:min(80vw,415px)}
+ #Home .hero::after{width:100%;right:0;height:min(73vw,390px);bottom:0}
+ #Home canvas{bottom:0;height:min(74vw,400px)}
+}
+@media(prefers-reduced-motion:no-preference){
+ #Home .hero::after{animation:portrait-in .95s .12s ease-out backwards}
+}
+@keyframes portrait-in{from{opacity:0;transform:translateY(14px)}}
+#Home{--portrait:url("/rohit.webp")}
+#Home .hero::after{aspect-ratio:1;height:auto;bottom:50%;translate:0 52%;mask-image:linear-gradient(black 57%,transparent 99%)}
+@media(max-width:760px){#Home .hero::after{width:min(73vw,390px);right:50%;bottom:0;translate:50% 0}}
+@media(prefers-reduced-motion:no-preference){
+ #Home .hero::after{animation:portrait-in .95s .12s ease-out backwards, rim-light 5s ease-in-out infinite alternate}
+}
+@keyframes rim-light{
+ from{filter:saturate(.53) sepia(.12) drop-shadow(-4px 0 11px #f4b04324)}
+ to{filter:saturate(.64) sepia(.16) drop-shadow(6px 0 24px #ffb94062)}
+}
