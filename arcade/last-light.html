@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
   <title>Last Light: Scrapyard Run</title>
   <style>
     :root { color-scheme: dark; --ink:#e7f0e9; --muted:#a4b5aa; --lime:#d8ff68; --panel:#111b1b; }
@@ -40,6 +40,34 @@
     kbd { padding:2px 6px; border:1px solid #72827866; border-radius:4px; background:#17221e; color:#e5eee7; font:11px ui-monospace,monospace }
     @media(max-width:560px) { body{padding:9px}.hud{inset:6px;gap:5px}.hudbox{min-width:0;padding:5px 7px}.value{font-size:14px}.label{font-size:8px}.controls{font-size:10px} }
     @media (pointer:coarse), (max-width:700px) { .frame.playing .touch-controls{display:flex}.frame.playing canvas{touch-action:none}.controls{display:none} }
+  
+    .hud[hidden],.frame:not(.playing) .hud{display:none}
+    .mobilePause{display:none}
+    @media (any-pointer:coarse),(max-width:760px),(max-height:520px){
+      body{padding:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(4px,env(safe-area-inset-left));height:100vh;height:100dvh;min-height:0;grid-template:100% / 100%;overflow:hidden;overscroll-behavior:none}
+      .shell{height:100%;min-width:0;max-width:220dvh}
+      header,.controls,.hint,.small{display:none}
+      .frame{height:100%;border-radius:10px;--dock:0px;--bar:54px;user-select:none;-webkit-user-select:none}
+      canvas{position:absolute;top:var(--bar);width:100%;height:calc(100% - var(--bar) - var(--dock));aspect-ratio:auto}
+      .hud{inset:0 4px auto;height:var(--bar);align-items:center;gap:3px}
+      .hudbox{min-width:0;padding:4px 2px;flex:1;text-align:center;white-space:nowrap}
+      .label{font-size:clamp(8px,2.3vw,11px);letter-spacing:0}
+      .value{font-size:clamp(11px,3.4vw,15px)}
+      .boss-hud{top:var(--bar);width:60%}
+      .mobilePause,.pause-btn{display:block;pointer-events:auto;flex:none;width:44px;height:44px;padding:0}
+      .overlay{overflow:auto;display:flex;flex-direction:column;place-items:center;justify-content:flex-start;padding:8px;z-index:8}
+      .card{margin:auto;padding:clamp(12px,4vw,24px);flex:none}
+      .card button{min-height:44px;padding:10px;font-size:12px;touch-action:manipulation}
+      .card:has(#startBtn)::after{content:"Move with the left stick. Hold FIRE to target the nearest enemy.";display:block;font:13px/1.4 system-ui;color:#c2ced6;margin-top:12px}
+      .frame.playing .touch-controls{display:flex;bottom:10px}
+      .joy-base,.fire-touch{touch-action:none;width:84px;height:84px}
+    }
+    @media(max-height:520px){
+      .card{padding:10px}.card h2{font-size:24px;margin:4px auto}.card p{font-size:13px;margin-bottom:8px}
+      .eyebrow{display:none}.card:has(#startBtn)::after{margin-top:6px;font-size:12px}
+      .frame{--bar:46px}.joy-base,.fire-touch{width:68px;height:68px;opacity:.8}
+    }
+    @media (orientation:portrait) and (max-width:760px),(orientation:portrait) and (any-pointer:coarse){.frame{--dock:104px}}
   </style>
 </head>
 <body>
@@ -50,7 +78,7 @@
       <div class="hud" id="hud" hidden>
         <div class="hudbox"><div class="label">Health</div><div class="healthbar"><div id="healthFill"></div></div></div>
         <div class="hudbox"><div class="label">Score</div><div class="value" id="score">0</div></div>
-        <div class="hudbox"><div class="label">Wave</div><div class="value" id="wave">1</div></div>
+        <div class="hudbox"><div class="label">Wave</div><div class="value" id="wave">1</div></div><button class="mobilePause" aria-label="Pause game">Ⅱ</button>
       </div>
       <div class="touch-controls" id="touchControls" aria-label="Touch game controls">
         <div class="joy-base" id="joyBase" aria-label="Movement joystick"><div class="joy-knob" id="joyKnob"></div></div>
@@ -74,7 +102,7 @@
   const overlay = document.querySelector('#overlay'), card = document.querySelector('#card');
   const hud = document.querySelector('#hud'), fill = document.querySelector('#healthFill');
   const scoreEl = document.querySelector('#score'), waveEl = document.querySelector('#wave');
-  const W = canvas.width, H = canvas.height;
+  let W=canvas.width,H=canvas.height;
   let state = 'title', player, enemies = [], bullets = [], particles = [], score = 0, wave = 1;
   let spawnClock = 0, elapsed = 0, last = 0, firing = false, mouse = {x:W/2+100,y:H/2}, keys = new Set(), audio;
   let touchAxis={x:0,y:0}, joyPointer=null, touchFiring=false;
@@ -130,7 +158,7 @@
     ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-.035);ctx.strokeStyle='#d3c25955';ctx.lineWidth=7;ctx.setLineDash([22,15]);ctx.beginPath();ctx.arc(0,0,153,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#e9edbc20';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,142,0,Math.PI*2);ctx.stroke();ctx.restore();
     // Rusted scrap stacks and barrels; they decorate the yard without blocking movement.
     const piles=[[70,76,72,30],[250,110,45,22],[812,82,78,28],[878,239,35,64],[792,445,76,25],[555,488,53,18],[90,425,68,27],[43,260,29,57],[400,69,45,18],[682,130,55,21],[330,456,40,20],[916,377,25,47]];
-    for(let i=0;i<piles.length;i++){const [x,y,w,h]=piles[i];ctx.fillStyle='#070d0d77';ctx.beginPath();ctx.ellipse(x+w/2,y+h+5,w*.58,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=i%2?'#34413b':'#3d4840';ctx.strokeStyle='#77817866';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y,w,h,5);ctx.fill();ctx.stroke();ctx.fillStyle=i%3?'#202d2a':'#76533e';ctx.beginPath();ctx.roundRect(x+5,y+4,w*.48,h*.52,3);ctx.fill();ctx.strokeStyle='#a9b19b44';ctx.beginPath();ctx.moveTo(x+7,y+h-5);ctx.lineTo(x+w-8,y+h-5);ctx.stroke();ctx.fillStyle='#c5ad6b';for(let b=0;b<2;b++){ctx.beginPath();ctx.arc(x+8+b*(w-16),y+5,1.5,0,Math.PI*2);ctx.fill()}}
+    for(let i=0;i<piles.length;i++){const [px,py,w,h]=piles[i],x=px*W/960,y=py*H/540;ctx.fillStyle='#070d0d77';ctx.beginPath();ctx.ellipse(x+w/2,y+h+5,w*.58,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=i%2?'#34413b':'#3d4840';ctx.strokeStyle='#77817866';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y,w,h,5);ctx.fill();ctx.stroke();ctx.fillStyle=i%3?'#202d2a':'#76533e';ctx.beginPath();ctx.roundRect(x+5,y+4,w*.48,h*.52,3);ctx.fill();ctx.strokeStyle='#a9b19b44';ctx.beginPath();ctx.moveTo(x+7,y+h-5);ctx.lineTo(x+w-8,y+h-5);ctx.stroke();ctx.fillStyle='#c5ad6b';for(let b=0;b<2;b++){ctx.beginPath();ctx.arc(x+8+b*(w-16),y+5,1.5,0,Math.PI*2);ctx.fill()}}
     // Flood lamps sweep a soft color across the concrete.
     for(const [lx,ly,c] of [[32,32,'#b7ff8066'],[W-30,34,'#ffb35c55'],[W-32,H-30,'#86c6ff44'],[30,H-30,'#d7ff6755']]){const g=ctx.createRadialGradient(lx,ly,0,lx,ly,170);g.addColorStop(0,c);g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(lx-170,ly-170,340,340);ctx.fillStyle='#e2ead2';ctx.beginPath();ctx.arc(lx,ly,3+Math.sin(t*2+lx)*.8,0,Math.PI*2);ctx.fill()}
     // Dust and sparks catch the light.
@@ -158,14 +186,37 @@
   joyBase.addEventListener('pointerup',releaseStick);joyBase.addEventListener('pointercancel',releaseStick);
   fireTouch.addEventListener('pointerdown',e=>{e.preventDefault();touchFiring=true;firing=true;fireTouch.setPointerCapture(e.pointerId)});
   const releaseFire=()=>{touchFiring=false;firing=false};fireTouch.addEventListener('pointerup',releaseFire);fireTouch.addEventListener('pointercancel',releaseFire);fireTouch.addEventListener('lostpointercapture',releaseFire);
-  overlay.addEventListener('pointerdown',e=>{if(state==='over'){e.preventDefault();start()}});
-  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(state==='over'&&(k==='enter'||k===' ')){start();return}keys.add(k);if(k==='p'&&state==='playing'){state='paused';frame.classList.remove('playing');setOverlay('Take a breath','Paused','Your run is waiting for you.','<button id="resumeBtn">Resume</button>');document.querySelector('#resumeBtn').onclick=()=>{state='playing';frame.classList.add('playing');overlay.hidden=true;last=performance.now();requestAnimationFrame(loop)}}});
+  
+  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(state==='over'&&(k==='enter'||k===' ')){start();return}keys.add(k);if(k==='p'&&state==='playing'){resetTouch();state='paused';frame.classList.remove('playing');setOverlay('Take a breath','Paused','Your run is waiting for you.','<button id="resumeBtn">Resume</button>');document.querySelector('#resumeBtn').onclick=()=>{state='playing';frame.classList.add('playing');overlay.hidden=true;last=performance.now();requestAnimationFrame(loop)}}});
   addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();firing=false});
   document.querySelector('#startBtn').onclick=start;
-  document.querySelector('#helpBtn').onclick=()=>setOverlay('Controls','Stay in motion','Move with WASD or the arrow keys. Point with your mouse and hold click to fire, or press Space to shoot in the direction you face. Each wave brings more enemies.','<button id="backBtn">Back</button>');
-  overlay.addEventListener('click',e=>{if(e.target.id==='againBtn'){start();return}if(e.target.id==='backBtn'){setOverlay('One more night out there','Survive the<br>Scrapyard','Keep moving, turn toward the threat, and fire. The longer you last, the bigger the waves get.','<button id="startBtn">Start Run</button><button class="secondary" id="helpBtn">How to Play</button>');document.querySelector('#startBtn').onclick=start;document.querySelector('#helpBtn').onclick=()=>setOverlay('Controls','Stay in motion','Move with WASD or the arrow keys. Point with your mouse and hold click to fire, or press Space to shoot in the direction you face. Each wave brings more enemies.','<button id="backBtn">Back</button>')}});
+  document.querySelector('#helpBtn').onclick=()=>setOverlay('Controls','Stay in motion',matchMedia('(any-pointer:coarse),(max-width:760px)').matches?'Drag the left stick to move. Hold FIRE to auto-aim. Tap Ⅱ to pause.':'Move with WASD or the arrow keys. Point with your mouse and hold click to fire, or press Space to shoot in the direction you face. Each wave brings more enemies.','<button id="backBtn">Back</button>');
+  overlay.addEventListener('click',e=>{if(e.target.id==='againBtn'){start();return}if(e.target.id==='backBtn'){setOverlay('One more night out there','Survive the<br>Scrapyard','Keep moving, turn toward the threat, and fire. The longer you last, the bigger the waves get.','<button id="startBtn">Start Run</button><button class="secondary" id="helpBtn">How to Play</button>');document.querySelector('#startBtn').onclick=start;document.querySelector('#helpBtn').onclick=()=>setOverlay('Controls','Stay in motion',matchMedia('(any-pointer:coarse),(max-width:760px)').matches?'Drag the left stick to move. Hold FIRE to auto-aim. Tap Ⅱ to pause.':'Move with WASD or the arrow keys. Point with your mouse and hold click to fire, or press Space to shoot in the direction you face. Each wave brings more enemies.','<button id="backBtn">Back</button>')}});
+  function resetTouch(){keys.clear();joyPointer=null;touchAxis={x:0,y:0};joyKnob.style.transform='';releaseFire()}
+  document.querySelector('.mobilePause').onclick=()=>window.dispatchEvent(new KeyboardEvent('keydown',{key:'p'}));
+  canvas.addEventListener('pointercancel',()=>firing=false);
   // Decorative title scene.
   player={x:W/2,y:H/2,r:13,angle:0};draw();
+
+  function fitArena(){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    const scale=Math.sqrt(960*540/(w*h));
+    const nw=Math.round(w*scale),nh=Math.round(h*scale);
+    if(nw===W&&nh===H)return;
+    for(const item of [player,mouse,...enemies,...particles,...bullets]){
+      if(!item)continue;
+      for(const key of ['x','tx','baseX'])if(key in item)item[key]*=nw/W;
+      for(const key of ['y','ty'])if(key in item)item[key]*=nh/H;
+    }
+    W=canvas.width=nw;H=canvas.height=nh;
+    draw();
+  }
+  fitArena();
+  new ResizeObserver(fitArena).observe(canvas);
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden&&state==='playing'){keys.clear();document.querySelector('.mobilePause').click()}
+  });
 })();
 </script>
 </body>
