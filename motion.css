@@ -61,3 +61,7 @@
   :is(#About,#Experience) h2 span {display:inline-block;transition:transform .4s}
   :is(#About,#Experience) h2:is(:hover,:active) span {transform:translateY(-.18em) scale(1.4)}
 }
+
+#Arcade .duo img{display:block;width:100%;height:auto;aspect-ratio:420/170;object-fit:cover}
+#Arcade .duo {grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:740px){#Arcade .duo{grid-template-columns:1fr}}
