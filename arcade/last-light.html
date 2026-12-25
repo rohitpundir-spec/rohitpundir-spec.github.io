@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Last Light: Scrapyard Run</title>
+  <style>
+    :root { color-scheme: dark; --ink:#e7f0e9; --muted:#a4b5aa; --lime:#d8ff68; --panel:#111b1b; }
+    * { box-sizing:border-box }
+    body { margin:0; min-height:100vh; display:grid; place-items:center; padding:18px; background:radial-gradient(ellipse at 50% 25%,#263b34,#101716 62%,#090d0e); color:var(--ink); font:15px/1.45 system-ui,Segoe UI,sans-serif }
+    .shell { width:min(100%,1000px) }
+    header { display:flex; justify-content:space-between; align-items:end; gap:20px; margin:0 0 12px }
+    h1 { font-size:clamp(21px,4vw,31px); letter-spacing:.08em; margin:0; text-transform:uppercase }
+    .tag { color:var(--muted); font-size:12px; letter-spacing:.16em; text-transform:uppercase }
+    .frame { position:relative; overflow:hidden; border:1px solid #78908a55; border-radius:12px; background:#101916; box-shadow:0 24px 80px #0009 }
+    canvas { display:block; width:100%; height:auto; aspect-ratio:16/9; cursor:crosshair; touch-action:none }
+    .hud { position:absolute; inset:12px 14px auto; display:flex; justify-content:space-between; pointer-events:none; gap:12px; text-shadow:0 2px 8px #000 }
+    .hudbox { min-width:120px; padding:8px 11px; background:#0b1210c9; border:1px solid #c3d3bd26; border-radius:8px }
+    .label { color:#9caea3; font-size:10px; letter-spacing:.16em; text-transform:uppercase }
+    .value { font-size:17px; font-weight:750 }
+    .healthbar { height:5px; background:#33413a; border-radius:4px; margin-top:5px; overflow:hidden }
+    #healthFill { height:100%; width:100%; background:#d8ff68; transition:width .15s }
+    .overlay { position:absolute; inset:0; display:grid; place-items:center; padding:18px; background:#08100edb; text-align:center }
+    .overlay[hidden] { display:none }
+    .card { width:min(440px,100%); padding:28px; border:1px solid #d8ff6844; background:linear-gradient(145deg,#1b2925,#101816); border-radius:14px; box-shadow:0 12px 50px #0009 }
+    .eyebrow { color:var(--lime); font-size:11px; font-weight:750; letter-spacing:.22em; text-transform:uppercase }
+    .card h2 { font-size:clamp(25px,5vw,40px); line-height:1.05; margin:9px 0 12px }
+    .card p { color:#b7c5bc; margin:0 auto 20px; max-width:350px }
+    button { border:0; border-radius:7px; padding:11px 19px; background:var(--lime); color:#172014; font:800 13px system-ui; letter-spacing:.08em; text-transform:uppercase; cursor:pointer }
+    button:hover { filter:brightness(1.1); transform:translateY(-1px) }
+    .secondary { margin-left:8px; background:#263832; color:var(--ink); border:1px solid #71877d66 }
+    .hint { margin-top:14px; color:#82948a; font-size:12px }
+    .controls { display:flex; justify-content:space-between; flex-wrap:wrap; gap:7px 15px; color:#a6b4aa; font-size:12px; padding:11px 4px 0 }
+    .touch-controls { display:none; position:absolute; z-index:4; inset:auto 14px 13px; align-items:end; justify-content:space-between; pointer-events:none }
+    .joy-base { width:82px; height:82px; border:1px solid #d8ff6877; border-radius:50%; background:#0c1713aa; box-shadow:inset 0 0 18px #d8ff6814; position:relative; pointer-events:auto; touch-action:none }
+    .joy-base::before { content:""; position:absolute; inset:18px; border:1px solid #d8ff6830; border-radius:50% }
+    .joy-knob { position:absolute; left:50%; top:50%; width:34px; height:34px; margin:-17px; border-radius:50%; background:linear-gradient(145deg,#dfff82,#85ad39); box-shadow:0 2px 12px #d8ff6866; pointer-events:none }
+    .fire-touch { width:76px; height:76px; display:grid; place-items:center; border-radius:50%; border:2px solid #ffc28c; background:radial-gradient(circle at 35% 28%,#ffab6b,#b84a3c 70%); color:#fff1d8; font-size:11px; font-weight:900; letter-spacing:.12em; box-shadow:0 0 22px #fa714755,inset 0 0 0 5px #ffdf9724; pointer-events:auto; touch-action:none; user-select:none }
+    .fire-touch:active { transform:scale(.94); filter:brightness(1.2) }
+    kbd { padding:2px 6px; border:1px solid #72827866; border-radius:4px; background:#17221e; color:#e5eee7; font:11px ui-monospace,monospace }
+    @media(max-width:560px) { body{padding:9px}.hud{inset:6px;gap:5px}.hudbox{min-width:0;padding:5px 7px}.value{font-size:14px}.label{font-size:8px}.controls{font-size:10px} }
+    @media (pointer:coarse), (max-width:700px) { .frame.playing .touch-controls{display:flex}.frame.playing canvas{touch-action:none}.controls{display:none} }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header><h1>Last Light</h1><div class="tag">Scrapyard Run · Survival</div></header>
+    <section class="frame" aria-label="Last Light game">
+      <canvas id="game" width="960" height="540" aria-label="Game arena"></canvas>
+      <div class="hud" id="hud" hidden>
+        <div class="hudbox"><div class="label">Health</div><div class="healthbar"><div id="healthFill"></div></div></div>
+        <div class="hudbox"><div class="label">Score</div><div class="value" id="score">0</div></div>
+        <div class="hudbox"><div class="label">Wave</div><div class="value" id="wave">1</div></div>
+      </div>
+      <div class="touch-controls" id="touchControls" aria-label="Touch game controls">
+        <div class="joy-base" id="joyBase" aria-label="Movement joystick"><div class="joy-knob" id="joyKnob"></div></div>
+        <button class="fire-touch" id="fireTouch" aria-label="Fire weapon">FIRE</button>
+      </div>
+      <div class="overlay" id="overlay">
+        <div class="card" id="card">
+          <div class="eyebrow">One more night out there</div>
+          <h2>Survive the<br>Scrapyard</h2>
+          <p>Keep moving, turn toward the threat, and fire. The longer you last, the bigger the waves get.</p>
+          <button id="startBtn">Start Run</button><button class="secondary" id="helpBtn">How to Play</button>
+          <div class="hint">WASD or arrow keys to move · Mouse to aim · Click or Space to fire</div>
+        </div>
+      </div>
+    </section>
+    <div class="controls"><span><kbd>WASD</kbd> / <kbd>↑↓←→</kbd> Move</span><span><kbd>Mouse</kbd> Aim</span><span><kbd>Click</kbd> / <kbd>Space</kbd> Fire</span><span><kbd>P</kbd> Pause</span></div>
+  </main>
+<script>
+(() => {
+  const canvas = document.querySelector('#game'), ctx = canvas.getContext('2d');
+  const overlay = document.querySelector('#overlay'), card = document.querySelector('#card');
+  const hud = document.querySelector('#hud'), fill = document.querySelector('#healthFill');
+  const scoreEl = document.querySelector('#score'), waveEl = document.querySelector('#wave');
+  const W = canvas.width, H = canvas.height;
+  let state = 'title', player, enemies = [], bullets = [], particles = [], score = 0, wave = 1;
+  let spawnClock = 0, elapsed = 0, last = 0, firing = false, mouse = {x:W/2+100,y:H/2}, keys = new Set(), audio;
+  let touchAxis={x:0,y:0}, joyPointer=null, touchFiring=false;
+  const frame=canvas.parentElement, joyBase=document.querySelector('#joyBase'), joyKnob=document.querySelector('#joyKnob'), fireTouch=document.querySelector('#fireTouch');
+  const rand = (a,b) => a + Math.random()*(b-a);
+  const dist2 = (a,b) => (a.x-b.x)**2 + (a.y-b.y)**2;
+  function sound(freq=300, duration=.07, type='square', volume=.035) {
+    try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); if(audio.state==='suspended') audio.resume();
+      const osc=audio.createOscillator(), gain=audio.createGain(); osc.type=type; osc.frequency.setValueAtTime(freq,audio.currentTime); osc.frequency.exponentialRampToValueAtTime(Math.max(35,freq*.55),audio.currentTime+duration);
+      gain.gain.setValueAtTime(volume,audio.currentTime); gain.gain.exponentialRampToValueAtTime(.001,audio.currentTime+duration); osc.connect(gain); gain.connect(audio.destination); osc.start(); osc.stop(audio.currentTime+duration);
+    } catch(_) {}
+  }
+  function setOverlay(kicker,title,copy,buttons) {
+    card.innerHTML = `<div class="eyebrow">${kicker}</div><h2>${title}</h2><p>${copy}</p>${buttons}<div class="hint">WASD or arrow keys to move · Mouse to aim · Click or Space to fire</div>`;
+    overlay.hidden = false;
+  }
+  function start() {
+    player={x:W/2,y:H/2,r:13,hp:100,angle:0,cool:0,invuln:2.5}; enemies=[]; bullets=[]; particles=[]; score=0; wave=1; elapsed=0; spawnClock=1.6;
+    keys.clear(); firing=false; touchFiring=false; touchAxis={x:0,y:0}; joyKnob.style.transform='translate(0,0)'; state='playing'; frame.classList.add('playing'); overlay.hidden=true; hud.hidden=false; updateHud(); last=performance.now(); requestAnimationFrame(loop);
+  }
+  function updateHud(){ fill.style.width=Math.max(0,player.hp)+'%'; fill.style.background=player.hp<30?'#ff625b':'#d8ff68'; scoreEl.textContent=score; waveEl.textContent=wave; }
+  function gameOver(){ state='over'; frame.classList.remove('playing'); hud.hidden=true; sound(130,.25,'sawtooth',.05); setOverlay('Run ended',`Score: ${score}`,`You made it to wave ${wave}. The scrapyard is still out there.`, '<button id="againBtn">Run Again</button>'); }
+  function spawnEnemy(){
+    const edge=Math.floor(Math.random()*4); let x,y; if(edge===0){x=rand(0,W);y=-22}else if(edge===1){x=W+22;y=rand(0,H)}else if(edge===2){x=rand(0,W);y=H+22}else{x=-22;y=rand(0,H)}
+    const brute=Math.random()<Math.min(.12+wave*.018,.34); enemies.push({x,y,r:brute?18:12,hp:brute?3:1,speed:(brute?43:62)+Math.min(wave*2,28),brute});
+  }
+  function burst(x,y,color,n=7){for(let i=0;i<n;i++){const a=rand(0,Math.PI*2),s=rand(35,150);particles.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,life:rand(.18,.45),max:.45,color,r:rand(2,4)})}}
+  function shoot(){ if(player.cool>0)return; player.cool=.19; const a=player.angle; bullets.push({x:player.x+Math.cos(a)*19,y:player.y+Math.sin(a)*19,vx:Math.cos(a)*510,vy:Math.sin(a)*510,life:.75}); sound(520,.045,'square',.018); }
+  function loop(now){ if(state!=='playing') return; const dt=Math.min((now-last)/1000,.033); last=now; elapsed+=dt; wave=1+Math.floor(elapsed/18); update(dt); draw(); requestAnimationFrame(loop); }
+  function update(dt){
+    let dx=(keys.has('d')||keys.has('arrowright')?1:0)-(keys.has('a')||keys.has('arrowleft')?1:0)+touchAxis.x, dy=(keys.has('s')||keys.has('arrowdown')?1:0)-(keys.has('w')||keys.has('arrowup')?1:0)+touchAxis.y; const m=Math.hypot(dx,dy)||1;
+    player.x=Math.max(player.r,Math.min(W-player.r,player.x+dx/m*210*dt)); player.y=Math.max(player.r,Math.min(H-player.r,player.y+dy/m*210*dt));
+    if(touchFiring&&enemies.length){let target=enemies[0],best=dist2(target,player);for(const e of enemies){const d=dist2(e,player);if(d<best){target=e;best=d}}player.angle=Math.atan2(target.y-player.y,target.x-player.x)}else player.angle=Math.atan2(mouse.y-player.y,mouse.x-player.x); player.cool=Math.max(0,player.cool-dt); player.invuln=Math.max(0,player.invuln-dt);
+    if(firing||keys.has(' '))shoot();
+    spawnClock-=dt; if(spawnClock<=0){spawnEnemy(); spawnClock=Math.max(.55,1.65-wave*.07)*rand(.85,1.2)}
+    for(const b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt}
+    bullets=bullets.filter(b=>b.life>0&&b.x>-10&&b.x<W+10&&b.y>-10&&b.y<H+10);
+    for(const e of enemies){const a=Math.atan2(player.y-e.y,player.x-e.x);e.x+=Math.cos(a)*e.speed*dt;e.y+=Math.sin(a)*e.speed*dt;
+      if(dist2(e,player)<(e.r+player.r)**2&&player.invuln<=0){player.hp-=e.brute?18:12;player.invuln=.48;burst(player.x,player.y,'#ff6d5f',8);sound(105,.12,'sawtooth',.045);if(player.hp<=0){updateHud();gameOver();return}}
+      for(const b of bullets){if(b.life>0&&dist2(e,b)<(e.r+4)**2){b.life=0;e.hp--;burst(b.x,b.y,'#d8ff68',3);if(e.hp<=0){e.dead=true;score+=e.brute?30:10;burst(e.x,e.y,e.brute?'#ffad5e':'#e9755f',e.brute?12:7);sound(e.brute?190:250,.08,'triangle',.025)}}}
+    }
+    enemies=enemies.filter(e=>!e.dead); for(const p of particles){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vx*=.96;p.vy*=.96;p.life-=dt} particles=particles.filter(p=>p.life>0); updateHud();
+  }
+  function draw(){
+    const t=performance.now()/1000;
+    ctx.clearRect(0,0,W,H);
+    const floor=ctx.createLinearGradient(0,0,W,H);floor.addColorStop(0,'#1b2b27');floor.addColorStop(.5,'#14211f');floor.addColorStop(1,'#101918');ctx.fillStyle=floor;ctx.fillRect(0,0,W,H);
+    // Worn concrete plates, seams and little reflective flecks.
+    for(let y=0;y<H;y+=48)for(let x=0;x<W;x+=48){const shade=((x/48+y/48)%3===0)?'#b5c2a908':'#02090910';ctx.fillStyle=shade;ctx.fillRect(x+1,y+1,46,46)}
+    ctx.strokeStyle='#c8d4c51a';ctx.lineWidth=1;for(let x=0;x<W;x+=48){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=48){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+    for(let i=0;i<74;i++){const x=(i*137+29)%W,y=(i*211+81)%H;ctx.fillStyle=i%3?'#c6d5b518':'#edba6630';ctx.fillRect(x,y,i%5===0?3:1,1)}
+    // Hazard paint around the central salvage pad.
+    ctx.save();ctx.translate(W/2,H/2);ctx.rotate(-.035);ctx.strokeStyle='#d3c25955';ctx.lineWidth=7;ctx.setLineDash([22,15]);ctx.beginPath();ctx.arc(0,0,153,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);ctx.strokeStyle='#e9edbc20';ctx.lineWidth=1;ctx.beginPath();ctx.arc(0,0,142,0,Math.PI*2);ctx.stroke();ctx.restore();
+    // Rusted scrap stacks and barrels; they decorate the yard without blocking movement.
+    const piles=[[70,76,72,30],[250,110,45,22],[812,82,78,28],[878,239,35,64],[792,445,76,25],[555,488,53,18],[90,425,68,27],[43,260,29,57],[400,69,45,18],[682,130,55,21],[330,456,40,20],[916,377,25,47]];
+    for(let i=0;i<piles.length;i++){const [x,y,w,h]=piles[i];ctx.fillStyle='#070d0d77';ctx.beginPath();ctx.ellipse(x+w/2,y+h+5,w*.58,8,0,0,Math.PI*2);ctx.fill();ctx.fillStyle=i%2?'#34413b':'#3d4840';ctx.strokeStyle='#77817866';ctx.lineWidth=1;ctx.beginPath();ctx.roundRect(x,y,w,h,5);ctx.fill();ctx.stroke();ctx.fillStyle=i%3?'#202d2a':'#76533e';ctx.beginPath();ctx.roundRect(x+5,y+4,w*.48,h*.52,3);ctx.fill();ctx.strokeStyle='#a9b19b44';ctx.beginPath();ctx.moveTo(x+7,y+h-5);ctx.lineTo(x+w-8,y+h-5);ctx.stroke();ctx.fillStyle='#c5ad6b';for(let b=0;b<2;b++){ctx.beginPath();ctx.arc(x+8+b*(w-16),y+5,1.5,0,Math.PI*2);ctx.fill()}}
+    // Flood lamps sweep a soft color across the concrete.
+    for(const [lx,ly,c] of [[32,32,'#b7ff8066'],[W-30,34,'#ffb35c55'],[W-32,H-30,'#86c6ff44'],[30,H-30,'#d7ff6755']]){const g=ctx.createRadialGradient(lx,ly,0,lx,ly,170);g.addColorStop(0,c);g.addColorStop(1,'#0000');ctx.fillStyle=g;ctx.fillRect(lx-170,ly-170,340,340);ctx.fillStyle='#e2ead2';ctx.beginPath();ctx.arc(lx,ly,3+Math.sin(t*2+lx)*.8,0,Math.PI*2);ctx.fill()}
+    // Dust and sparks catch the light.
+    for(let i=0;i<22;i++){const x=(i*197+Math.sin(t*.4+i)*15)%W,y=(i*113-t*(5+i%4)+H*4)%(H+20);ctx.globalAlpha=.14+(i%4)*.06;ctx.fillStyle=i%4===0?'#ffd079':'#d6e4bd';ctx.beginPath();ctx.arc(x,y,1+(i%2),0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;
+    for(const p of particles){ctx.globalAlpha=Math.max(0,p.life/p.max);ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=8;ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);ctx.fill()}ctx.globalAlpha=1;ctx.shadowBlur=0;
+    for(const b of bullets){ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.atan2(b.vy,b.vx));ctx.shadowColor='#dcff68';ctx.shadowBlur=13;ctx.fillStyle='#f4ffbd';ctx.beginPath();ctx.ellipse(0,0,8,3,0,0,Math.PI*2);ctx.fill();ctx.restore()}ctx.shadowBlur=0;
+    // Scrap drones have a hot eye and armored fins; heavy units have a double shell.
+    for(const e of enemies){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(Math.atan2(player.y-e.y,player.x-e.x));ctx.shadowColor=e.brute?'#ff9c49':'#ff594e';ctx.shadowBlur=14;ctx.fillStyle=e.brute?'#b96d3e':'#943e3d';ctx.strokeStyle=e.brute?'#ffd08b':'#ff9d83';ctx.lineWidth=2;ctx.beginPath();if(e.brute){ctx.roundRect(-e.r*.78,-e.r*.78,e.r*1.55,e.r*1.55,5)}else{ctx.moveTo(e.r+5,0);ctx.lineTo(3,-e.r*.55);ctx.lineTo(-e.r*.7,-e.r*.82);ctx.lineTo(-e.r*.48,0);ctx.lineTo(-e.r*.7,e.r*.82);ctx.lineTo(3,e.r*.55)}ctx.closePath();ctx.fill();ctx.stroke();ctx.shadowBlur=0;ctx.fillStyle='#ffda91';ctx.beginPath();ctx.ellipse(e.r*.35,0,e.brute?5:4,3,0,0,Math.PI*2);ctx.fill();ctx.fillStyle='#291f1a';ctx.beginPath();ctx.arc(e.r*.45,0,1.5,0,Math.PI*2);ctx.fill();if(e.brute){ctx.strokeStyle='#ffcf7a99';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,e.r+4,-1.8,1.8);ctx.stroke()}ctx.restore()}
+    // Player salvage suit with backpack, visor, shoulder plates and a lit weapon.
+    ctx.save();ctx.translate(player.x,player.y);ctx.rotate(player.angle);ctx.fillStyle='#050a09aa';ctx.beginPath();ctx.ellipse(0,5,18,13,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#28392e';ctx.strokeStyle='#b8d878';ctx.lineWidth=2;ctx.beginPath();ctx.roundRect(-12,-12,24,24,8);ctx.fill();ctx.stroke();
+    ctx.fillStyle='#9dbb55';ctx.beginPath();ctx.roundRect(-15,-8,7,16,3);ctx.fill();ctx.fillStyle='#d7f078';ctx.beginPath();ctx.arc(-11,-10,2,0,Math.PI*2);ctx.arc(-11,10,2,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#13221d';ctx.beginPath();ctx.roundRect(-8,-7,15,14,5);ctx.fill();ctx.fillStyle='#baffed';ctx.shadowColor='#8fffe0';ctx.shadowBlur=9;ctx.beginPath();ctx.roundRect(-3,-4,9,8,3);ctx.fill();ctx.shadowBlur=0;
+    ctx.fillStyle='#d4df9b';ctx.beginPath();ctx.roundRect(4,-3,19,6,2);ctx.fill();ctx.fillStyle='#e4ff84';ctx.beginPath();ctx.arc(22,0,3,0,Math.PI*2);ctx.fill();ctx.restore();
+    // Vignette and a cool center bloom bring the focus back to the action.
+    const bloom=ctx.createRadialGradient(W/2,H/2,45,W/2,H/2,460);bloom.addColorStop(0,'#83bd7420');bloom.addColorStop(1,'#0000');ctx.fillStyle=bloom;ctx.fillRect(0,0,W,H);
+    const v=ctx.createRadialGradient(W/2,H/2,155,W/2,H/2,570);v.addColorStop(0,'#0000');v.addColorStop(1,'#020706c9');ctx.fillStyle=v;ctx.fillRect(0,0,W,H);
+  }
+  function pointer(e){const r=canvas.getBoundingClientRect();mouse.x=(e.clientX-r.left)*W/r.width;mouse.y=(e.clientY-r.top)*H/r.height}
+  canvas.addEventListener('pointermove',pointer);canvas.addEventListener('pointerdown',e=>{pointer(e);firing=true;canvas.setPointerCapture(e.pointerId)});canvas.addEventListener('pointerup',()=>firing=false);canvas.addEventListener('pointercancel',()=>firing=false);
+  function moveStick(e){const r=joyBase.getBoundingClientRect(),radius=r.width*.38,dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2),length=Math.hypot(dx,dy)||1,scale=Math.min(1,radius/length),x=dx*scale,y=dy*scale;touchAxis={x:x/radius,y:y/radius};joyKnob.style.transform=`translate(${x}px,${y}px)`}
+  joyBase.addEventListener('pointerdown',e=>{e.preventDefault();joyPointer=e.pointerId;joyBase.setPointerCapture(e.pointerId);moveStick(e)});
+  joyBase.addEventListener('pointermove',e=>{if(e.pointerId===joyPointer)moveStick(e)});
+  const releaseStick=e=>{if(e.pointerId===joyPointer){joyPointer=null;touchAxis={x:0,y:0};joyKnob.style.transform='translate(0,0)'}};
+  joyBase.addEventListener('pointerup',releaseStick);joyBase.addEventListener('pointercancel',releaseStick);
+  fireTouch.addEventListener('pointerdown',e=>{e.preventDefault();touchFiring=true;firing=true;fireTouch.setPointerCapture(e.pointerId)});
+  const releaseFire=()=>{touchFiring=false;firing=false};fireTouch.addEventListener('pointerup',releaseFire);fireTouch.addEventListener('pointercancel',releaseFire);fireTouch.addEventListener('lostpointercapture',releaseFire);
+  overlay.addEventListener('pointerdown',e=>{if(state==='over'){e.preventDefault();start()}});
+  addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(state==='over'&&(k==='enter'||k===' ')){start();return}keys.add(k);if(k==='p'&&state==='playing'){state='paused';frame.classList.remove('playing');setOverlay('Take a breath','Paused','Your run is waiting for you.','<button id="resumeBtn">Resume</button>');document.querySelector('#resumeBtn').onclick=()=>{state='playing';frame.classList.add('playing');overlay.hidden=true;last=performance.now();requestAnimationFrame(loop)}}});
+  addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{keys.clear();firing=false});
+  document.querySelector('#startBtn').onclick=start;
+  document.querySelector('#helpBtn').onclick=()=>setOverlay('Controls','Stay in motion','Move with WASD or the arrow keys. Point with your mouse and hold click to fire, or press Space to shoot in the direction you face. Each wave brings more enemies.','<button id="backBtn">Back</button>');
+  overlay.addEventListener('click',e=>{if(e.target.id==='againBtn'){start();return}if(e.target.id==='backBtn'){setOverlay('One more night out there','Survive the<br>Scrapyard','Keep moving, turn toward the threat, and fire. The longer you last, the bigger the waves get.','<button id="startBtn">Start Run</button><button class="secondary" id="helpBtn">How to Play</button>');document.querySelector('#startBtn').onclick=start;document.querySelector('#helpBtn').onclick=()=>setOverlay('Controls','Stay in motion','Move with WASD or the arrow keys. Point with your mouse and hold click to fire, or press Space to shoot in the direction you face. Each wave brings more enemies.','<button id="backBtn">Back</button>')}});
+  // Decorative title scene.
+  player={x:W/2,y:H/2,r:13,angle:0};draw();
+})();
+</script>
+</body>
+</html>
